@@ -12,59 +12,78 @@ working.
 ## What you get
 
 - **MCP server `agent-vm`**: `vm_status`, `vm_start`, `vm_stop`, `vm_screenshot`,
-  `vm_click`, `vm_move`, `vm_scroll`, `vm_type`, `vm_key`, `vm_ssh`,
-  `vm_lease`, `vm_release`, `vm_takeover`.
-  Only one agent session may click and type at a time (a lease file under
-  `~/.cache/agent-vm/`); others can still look and run SSH commands.
-  `vm_type` keeps upper case and shifted symbols intact (plain vncdotool `type` drops Shift).
+  `vm_click`, `vm_move`, `vm_scroll`, `vm_type`, `vm_type_secret`, `vm_key`, `vm_ssh`,
+  `vm_lease`, `vm_release`, `vm_takeover`, `vm_doctor`.
+  - `vm_type` keeps upper case and shifted symbols intact (plain vncdotool `type` drops Shift).
+  - `vm_type_secret` types a password from the host keychain, or a one-time code from the
+    OTPBar CLI, without the value ever entering the conversation.
+  - Only one agent session may click and type at a time (a lease file under
+    `~/.cache/agent-vm/`); others can still look and run SSH commands.
+  - `vm_doctor` checks lume, the VM, SSH, VNC and the lease, and says what to do.
 - **Skill `vm-operate`**: how to work through the screen reliably.
-- **Skill `vm-setup`**: how to build the VM, including workarounds for lume's macOS 15
-  unattended-setup failures and corporate TLS interception.
+- **Skill `vm-setup`**: building or repairing the VM.
+- **Scripts**: `install.sh` (everything), `scripts/install-deps.sh` (lume and uv),
+  `scripts/create-vm.sh` (VM from a prebuilt image, no Setup Assistant).
 
 ## Requirements
 
-- Apple silicon Mac, macOS 13+
-- [lume](https://cua.ai/docs/lume) from the [cua](https://github.com/trycua/cua) project (MIT) and
-  [uv](https://docs.astral.sh/uv/). `scripts/install-deps.sh` installs both
-  (`--check` only reports). lume is installed without its background LaunchAgent and with
-  telemetry off.
-- A lume VM with VNC enabled and SSH key access. After installing the plugin, ask Claude
-  "set up the agent VM" (`skills/vm-setup`).
+- Apple silicon Mac. For the prebuilt VM images the host must run macOS 15 or later
+  (see below); macOS 13–14 hosts can build a VM from an IPSW with `skills/vm-setup`.
+- About 40 GB free disk and 6 GB free memory.
+- Claude Code and the GitHub CLI (`gh`), logged in with an account that can read this
+  private repository.
 
 ## Install
 
-This repository is private. You need read access to it, and git on your machine must
-be able to clone it (for example `gh auth login` and `gh auth setup-git`).
-
 ```sh
-claude plugin marketplace add joooonho/agent-vm
-claude plugin install agent-vm@agent-vm
-bash ~/.claude/plugins/marketplaces/agent-vm/scripts/install-deps.sh
+gh api repos/joooonho/agent-vm/contents/install.sh -H "Accept: application/vnd.github.raw" | bash
+# options are passed to scripts/create-vm.sh, e.g.
+#   | bash -s -- --with-citrix               install Citrix Workspace in the VM
+#   | bash -s -- --trust-cert corp-root.pem  trust a corporate TLS root (approve once on the VM screen)
+#   | bash -s -- --no-vm                     plugin and tools only
 ```
 
-If the last path differs on your machine, run the script from wherever
-`claude plugin details agent-vm` says the plugin lives.
+`install.sh` adds this repository as a Claude Code marketplace, installs the plugin,
+installs [lume](https://github.com/trycua/cua/tree/main/libs/lume) (from the cua project,
+MIT; without its LaunchAgent, telemetry off) and [uv](https://docs.astral.sh/uv/), pulls a
+prebuilt macOS image published by cua (`ghcr.io/trycua/macos-*-vanilla`, 18–21 GB), and sets
+up SSH key login, passwordless sudo, no sleep and the host's time zone. Restart Claude Code
+and ask it to run `vm_doctor`.
 
-Then ask Claude: "set up the agent VM", and later "open Safari in the VM and …".
+Korean quick start for teammates: [`docs/QUICKSTART.ko.md`](docs/QUICKSTART.ko.md).
+
+## macOS versions
+
+| Host | VM image chosen by `create-vm.sh` |
+|---|---|
+| macOS 26 or later | `macos-tahoe-vanilla` (macOS 26) |
+| macOS 15 | `macos-sequoia-vanilla` (macOS 15) |
+| macOS 13–14 | none; build from an IPSW (`skills/vm-setup`) |
+
+A macOS guest cannot be newer than what the host's Virtualization framework supports.
+Screen control over VNC works the same on every guest version.
 
 ## Configuration
 
-Set in `.mcp.json` (`env`) or your environment:
+`scripts/create-vm.sh` writes `~/.config/agent-vm/config.json`; environment variables
+override it.
 
-| Variable | Default |
-|---|---|
-| `AGENT_VM_NAME` | `agent-mac` |
-| `AGENT_VM_SSH_USER` | `agent` |
-| `AGENT_VM_SSH_KEY` | `~/.ssh/<AGENT_VM_NAME>_ed25519` |
-| `AGENT_VM_LUME` | `lume` on PATH, then `~/.local/bin/lume` |
-| `AGENT_VM_SHOT_WIDTH` | `1280` |
+| Variable | Config key | Default |
+|---|---|---|
+| `AGENT_VM_NAME` | `name` | `agent-mac` |
+| `AGENT_VM_SSH_USER` | `ssh_user` | `lume` |
+| `AGENT_VM_SSH_KEY` | `ssh_key` | `~/.ssh/<name>_ed25519` |
+| `AGENT_VM_SHOT_WIDTH` | `shot_width` | `1280` |
+| `AGENT_VM_LUME` | | `lume` on PATH, then `~/.local/bin/lume` |
+| `AGENT_VM_OTPBAR` | | `/opt/homebrew/opt/otpbar/bin/otp` |
 
 ## Security notes
 
 - The VNC server lume starts listens on all interfaces with a random password. Keep the
   VM on a trusted network, or firewall the port.
-- The guest user gets passwordless sudo. Treat the VM as disposable and keep secrets you
-  type into it in your host keychain, not in prompts or files.
+- The guest user gets passwordless sudo, and the prebuilt images ship with the password
+  `lume`. Change it if the VM will hold anything sensitive. Keep the secrets the agent types
+  in your host keychain and use `vm_type_secret`, not prompts or files.
 
 ## License
 

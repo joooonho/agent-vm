@@ -14,11 +14,14 @@ commands in it over SSH. Nothing here touches the host's own screen, mouse or
 keyboard focus.
 
 Configuration (environment variables):
-  AGENT_VM_NAME       lume VM name                       (default: agent-mac)
-  AGENT_VM_LUME       path to the lume binary            (default: lume on PATH, then ~/.local/bin/lume)
-  AGENT_VM_SSH_USER   guest user for SSH                 (default: agent)
-  AGENT_VM_SSH_KEY    private key for SSH                (default: ~/.ssh/<vm name>_ed25519)
-  AGENT_VM_SHOT_WIDTH width of screenshots sent back     (default: 1280)
+  Environment variables override ~/.config/agent-vm/config.json (keys in brackets),
+  which scripts/create-vm.sh writes.
+  AGENT_VM_NAME       [name]       lume VM name                (default: agent-mac)
+  AGENT_VM_SSH_USER   [ssh_user]   guest user for SSH          (default: lume)
+  AGENT_VM_SSH_KEY    [ssh_key]    private key for SSH         (default: ~/.ssh/<vm name>_ed25519)
+  AGENT_VM_SHOT_WIDTH [shot_width] width of screenshots        (default: 1280)
+  AGENT_VM_LUME                    path to the lume binary     (default: lume on PATH, then ~/.local/bin/lume)
+  AGENT_VM_OTPBAR                  path to the OTPBar CLI      (default: /opt/homebrew/opt/otpbar/bin/otp)
 """
 
 from __future__ import annotations
@@ -36,10 +39,24 @@ from urllib.parse import urlparse
 from mcp.server.fastmcp import FastMCP, Image
 from PIL import Image as PILImage
 
-VM_NAME = os.environ.get("AGENT_VM_NAME", "agent-mac")
-SSH_USER = os.environ.get("AGENT_VM_SSH_USER", "agent")
-SSH_KEY = os.path.expanduser(os.environ.get("AGENT_VM_SSH_KEY", f"~/.ssh/{VM_NAME}_ed25519"))
-SHOT_WIDTH = int(os.environ.get("AGENT_VM_SHOT_WIDTH", "1280"))
+# Settings: environment variables win, then ~/.config/agent-vm/config.json
+# (written by scripts/create-vm.sh), then defaults.
+CONFIG_PATH = os.path.expanduser(os.environ.get("AGENT_VM_CONFIG", "~/.config/agent-vm/config.json"))
+try:
+    with open(CONFIG_PATH) as _f:
+        _CFG = json.load(_f)
+except (FileNotFoundError, json.JSONDecodeError):
+    _CFG = {}
+
+
+def _setting(env: str, key: str, default: str) -> str:
+    return os.environ.get(env) or str(_CFG.get(key) or default)
+
+
+VM_NAME = _setting("AGENT_VM_NAME", "name", "agent-mac")
+SSH_USER = _setting("AGENT_VM_SSH_USER", "ssh_user", "lume")
+SSH_KEY = os.path.expanduser(_setting("AGENT_VM_SSH_KEY", "ssh_key", f"~/.ssh/{VM_NAME}_ed25519"))
+SHOT_WIDTH = int(_setting("AGENT_VM_SHOT_WIDTH", "shot_width", "1280"))
 
 mcp = FastMCP("agent-vm")
 
@@ -477,6 +494,44 @@ def vm_takeover(reason: str) -> str:
     previous = _read_lease()
     _write_lease(f"taken over: {reason}")
     return f"Took over from {json.dumps(previous, ensure_ascii=False) if previous else 'nobody'}."
+
+
+@mcp.tool()
+def vm_doctor() -> str:
+    """Check everything the plugin needs and say what is missing: lume, the VM, its state,
+    SSH key login, VNC, and the driver lease. Run this first when something does not work."""
+    lines = []
+
+    def check(label, fn):
+        try:
+            lines.append(f"OK   {label}: {fn()}")
+            return True
+        except Exception as e:  # noqa: BLE001
+            lines.append(f"FAIL {label}: {e}")
+            return False
+
+    lines.append(f"config: {CONFIG_PATH if _CFG else 'none (using env/defaults)'}; vm={VM_NAME} user={SSH_USER} key={SSH_KEY}")
+    if not check("lume", _lume):
+        lines.append("     -> run scripts/install-deps.sh")
+        return "\n".join(lines)
+    info = {}
+
+    def vm():
+        info.update(_vm_info())
+        return f"{info.get('status')} ip={info.get('ipAddress')} display={info.get('display')}"
+
+    if not check("VM", vm):
+        lines.append("     -> run scripts/create-vm.sh (or ask Claude to set up the agent VM)")
+        return "\n".join(lines)
+    if info.get("status") != "running":
+        lines.append("     -> call vm_start")
+        return "\n".join(lines)
+    check("SSH key file", lambda: SSH_KEY if os.path.exists(SSH_KEY) else (_ for _ in ()).throw(RuntimeError(f"{SSH_KEY} not found")))
+    check("SSH login", lambda: vm_ssh("echo ok", 20).splitlines()[1] if vm_ssh("echo ok", 20).startswith("exit=0") else (_ for _ in ()).throw(RuntimeError("key login failed")))
+    check("VNC", lambda: "connected, screen %sx%s" % _with_vnc(lambda c: (c.refreshScreen(), c.screen.size)[1]))
+    lease = _read_lease()
+    lines.append(f"INFO lease: {'free' if lease is None else json.dumps(lease, ensure_ascii=False)}")
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

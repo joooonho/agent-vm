@@ -5,6 +5,16 @@ description: Create or repair the isolated agent VM that the agent-vm MCP server
 
 # Setting up the agent VM
 
+**Default path: run the script.** On a macOS 15+ host,
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/create-vm.sh [--with-citrix] [--trust-cert <pem>]`
+pulls a prebuilt image from cua (user `lume` / password `lume`, SSH on), sets up key login,
+passwordless sudo, no sleep and the time zone, and writes `~/.config/agent-vm/config.json`.
+It takes 5–15 minutes, mostly download. Then run `vm_doctor`. If `--trust-cert` was used,
+approve the trust prompt on the VM screen (password `lume`).
+
+Use the manual steps below only when the host runs macOS 13–14 (no prebuilt image fits) or
+the script fails.
+
 Target: a macOS VM named `agent-mac` (change with `AGENT_VM_NAME`) managed by
 [lume](https://github.com/trycua/cua/tree/main/libs/lume), with VNC enabled, a guest user
 reachable over SSH with a key, and passwordless sudo for that user.
