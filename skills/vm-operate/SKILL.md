@@ -43,15 +43,19 @@ terminal on a production server. Ask the user first.
 
 ## Things that go wrong
 
-- **Text that is not ASCII** (Korean, emoji) cannot be typed as VNC key events. Put it
-  on the guest clipboard and paste:
-  `vm_ssh("printf '%s' '한글' | pbcopy")`, then `vm_key("cmd-v")`.
+- **Text that is not ASCII** (Korean, emoji) cannot be typed as VNC key events.
+  - In a macOS app in the VM, put it on the guest clipboard and paste:
+    `vm_ssh("printf '%s' '한글' | pbcopy")`, then `vm_key("cmd-v")`.
+  - Inside a remote desktop (Citrix, RDP) the clipboard may not reach the remote side.
+    Switch the remote input method to Korean (taskbar "A/가"), type the keys at their
+    2-beolsik positions (e.g. 시험 = `tlgja`), pause ~0.5 s and press `right` after each
+    word to commit the syllable before `space`, then switch back to English.
 - **Notification banners** pile up in the top-right and swallow clicks meant for the
   window behind them. Hover a banner (`vm_move`) to reveal its close button at its
   top-left corner and click it, or move your target away from that corner.
 - **Full-screen remote desktops freeze.** A Citrix Viewer window switched to macOS full
   screen (green button) stopped repainting in testing. Keep remote-desktop clients
-  windowed. If one freezes, `vm_ssh("pkill -f 'Citrix Viewer.app/Contents/MacOS/Citrix Viewer'")`
+  windowed; to make them bigger, double-click the title bar (zoom) instead. If one freezes, `vm_ssh("pkill -f 'Citrix Viewer.app/Contents/MacOS/Citrix Viewer'")`
   and relaunch it.
 - **On-screen approvals over SSH fail.** `security add-trusted-cert`, privacy
   permission changes and similar commands are refused without user interaction. Run them
@@ -62,7 +66,10 @@ terminal on a production server. Ask the user first.
   user before you open one.
 - **Typing into the wrong field.** After a click that should open a dialog, confirm the
   dialog is on screen before typing a password. Otherwise the text lands in whatever
-  field had focus.
+  field had focus. Idle-lock windows ("you have been inactive") appear without warning
+  and take focus; text typed into them counts as a failed password attempt.
+- **Scripts bypass the lease.** Only the MCP tools honour the one-driver lease. If you
+  drive VNC another way (vncdotool directly), check `vm_lease` first.
 
 ## Secrets
 
