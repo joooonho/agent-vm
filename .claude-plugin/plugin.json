@@ -1,0 +1,18 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "agent-vm",
+  "version": "0.1.0",
+  "description": "Give Claude an isolated macOS VM (lume) it can see and operate over VNC, so screen work never steals your mouse or focus.",
+  "author": {
+    "name": "joooonho"
+  },
+  "license": "MIT",
+  "keywords": [
+    "computer-use",
+    "vm",
+    "vnc",
+    "lume",
+    "macos",
+    "sandbox"
+  ]
+}

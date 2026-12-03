@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "agent-vm": {
+      "command": "uv",
+      "args": ["run", "--quiet", "--script", "${CLAUDE_PLUGIN_ROOT}/server/agent_vm_mcp.py"],
+      "env": {
+        "AGENT_VM_NAME": "agent-mac",
+        "AGENT_VM_SSH_USER": "agent"
+      }
+    }
+  }
+}

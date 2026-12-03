@@ -1,0 +1,11 @@
+{
+  "name": "agent-vm",
+  "owner": { "name": "joooonho" },
+  "plugins": [
+    {
+      "name": "agent-vm",
+      "source": "./",
+      "description": "An isolated macOS VM (lume) that Claude sees and operates over VNC and SSH."
+    }
+  ]
+}
