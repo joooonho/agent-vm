@@ -24,8 +24,12 @@ working.
 ## Requirements
 
 - Apple silicon Mac, macOS 13+
-- [lume](https://cua.ai/docs/lume) and [uv](https://docs.astral.sh/uv/)
-- A lume VM with VNC enabled and SSH key access (see `skills/vm-setup`)
+- [lume](https://cua.ai/docs/lume) from the [cua](https://github.com/trycua/cua) project (MIT) and
+  [uv](https://docs.astral.sh/uv/). `scripts/install-deps.sh` installs both
+  (`--check` only reports). lume is installed without its background LaunchAgent and with
+  telemetry off.
+- A lume VM with VNC enabled and SSH key access. After installing the plugin, ask Claude
+  "set up the agent VM" (`skills/vm-setup`).
 
 ## Install
 
@@ -35,7 +39,11 @@ be able to clone it (for example `gh auth login` and `gh auth setup-git`).
 ```sh
 claude plugin marketplace add joooonho/agent-vm
 claude plugin install agent-vm@agent-vm
+bash ~/.claude/plugins/marketplaces/agent-vm/scripts/install-deps.sh
 ```
+
+If the last path differs on your machine, run the script from wherever
+`claude plugin details agent-vm` says the plugin lives.
 
 Then ask Claude: "set up the agent VM", and later "open Safari in the VM and …".
 

@@ -128,7 +128,7 @@ def _lume() -> str:
     fallback = os.path.expanduser("~/.local/bin/lume")
     if os.path.exists(fallback):
         return fallback
-    raise RuntimeError("lume not found. Install it from https://cua.ai/docs/lume or set AGENT_VM_LUME.")
+    raise RuntimeError("lume not found. Run the plugin's scripts/install-deps.sh (installs lume and uv), or set AGENT_VM_LUME.")
 
 
 def _vm_info() -> dict:

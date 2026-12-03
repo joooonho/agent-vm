@@ -12,13 +12,11 @@ reachable over SSH with a key, and passwordless sudo for that user.
 Requirements: Apple silicon Mac, about 8 GB free memory and 80 GB free disk while
 building (the restore image alone is ~17 GB), `uv` for the MCP server.
 
-## 1. Install lume
+## 1. Install lume and uv
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/trycua/cua/main/libs/lume/scripts/install.sh -o /tmp/lume-install.sh
-bash /tmp/lume-install.sh --no-background-service   # no LaunchAgent
-~/.local/bin/lume config telemetry disable
-```
+Run the plugin's `scripts/install-deps.sh` (path: `${CLAUDE_PLUGIN_ROOT}/scripts/install-deps.sh`).
+It installs uv and lume (without lume's LaunchAgent, telemetry off) and reports whether
+the VM exists. `--check` only reports.
 
 ## 2. Download the restore image once, keep it
 
