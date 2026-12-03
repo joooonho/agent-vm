@@ -18,6 +18,7 @@ VM, so the user can keep working on the host.
 | `vm_screenshot` | See the screen. Pass `region=[x,y,w,h]` to zoom into small text. |
 | `vm_click`, `vm_move`, `vm_scroll` | Mouse, in screenshot pixels. |
 | `vm_type` | ASCII text with correct upper case and symbols. |
+| `vm_type_secret` | A password from the host keychain or a one-time code from OTPBar, typed without the value entering the conversation. |
 | `vm_key` | Keys and chords: `enter`, `esc`, `cmd-q`, `ctrl-a bsp`. |
 | `vm_ssh` | Shell commands that do not need the screen. |
 | `vm_lease`, `vm_release`, `vm_takeover` | Who may click and type right now. |
@@ -73,8 +74,9 @@ terminal on a production server. Ask the user first.
 
 ## Secrets
 
-Never put passwords in tool arguments that end up in logs you write to files. Read them
-from where the user keeps them (for example macOS Keychain on the host:
-`security find-generic-password -s <service> -w`) at the moment you type them, and do not
-echo them back in your reply. Ask the user for one-time codes (OTP) when the screen asks
+Type passwords with `vm_type_secret(source="keychain", name=<service>)`: the server reads
+the host keychain itself, so the value never appears in tool arguments, results or the
+transcript. Do not read a password with a shell command and pass it to `vm_type`.
+One-time codes stored in OTPBar go through `vm_type_secret(source="otpbar", ...)`; the
+user sees a notification each time. Ask the user for one-time codes (OTP) when the screen asks
 for one; do not guess.

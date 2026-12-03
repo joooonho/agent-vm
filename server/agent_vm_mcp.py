@@ -353,6 +353,65 @@ def vm_type(text: str, delay_ms: int = 20) -> str:
     return f"Typed {len(text)} characters."
 
 
+def _secret_from_keychain(service: str, field: str) -> str:
+    args = ["security", "find-generic-password", "-s", service]
+    if field == "password":
+        args.append("-w")
+    out = subprocess.run(args, capture_output=True, text=True, timeout=15)
+    if out.returncode != 0:
+        raise RuntimeError(f"No keychain item with service '{service}' on the host.")
+    if field == "password":
+        return out.stdout.rstrip("\n")
+    for line in out.stdout.splitlines():
+        if '"acct"' in line:
+            return line.split("=", 1)[1].strip().strip('"')
+    raise RuntimeError(f"Keychain item '{service}' has no account name.")
+
+
+def _otp_from_otpbar(account: str, purpose: str) -> str:
+    otp = os.environ.get("AGENT_VM_OTPBAR", "/opt/homebrew/opt/otpbar/bin/otp")
+    if not os.path.exists(otp) and not shutil.which(otp):
+        raise RuntimeError("OTPBar CLI not found (set AGENT_VM_OTPBAR). Ask the user for the code instead.")
+    out = subprocess.run([otp, "get", account, "--purpose", purpose], capture_output=True, text=True, timeout=45)
+    code = (out.stdout.strip().splitlines() or [""])[-1].strip()
+    if out.returncode != 0 or not code.isdigit():
+        raise RuntimeError(f"OTPBar has no usable code for '{account}'.")
+    return code
+
+
+@mcp.tool()
+def vm_type_secret(source: str, name: str, field: str = "password", purpose: str = "agent-vm login") -> str:
+    """Type a secret into the focused field WITHOUT the value ever entering the conversation.
+
+    source="keychain": macOS Keychain on the host, generic password with service `name`;
+                       field="password" types the password, field="account" types the account name.
+    source="otpbar":   one-time code from the OTPBar CLI for account id `name`; `purpose` is shown
+                       in the user's notification. The code is typed right away.
+    Confirm with vm_screenshot that the right field has focus BEFORE calling this.
+    """
+    _require_lease()
+    if source == "keychain":
+        if field not in ("password", "account"):
+            raise ValueError("field must be 'password' or 'account'")
+        value = _secret_from_keychain(name, field)
+    elif source == "otpbar":
+        value = _otp_from_otpbar(name, purpose)
+    else:
+        raise ValueError("source must be 'keychain' or 'otpbar'")
+    bad = {ch for ch in value if not ch.isascii()}
+    if bad:
+        raise ValueError("The secret contains non-ASCII characters and cannot be typed over VNC.")
+
+    def act(c):
+        for ch in value:
+            _press_char(c, ch, 0.02)
+
+    _with_vnc(act)
+    n = len(value)
+    del value
+    return f"Typed {field if source == 'keychain' else 'one-time code'} from {source}:{name} ({n} characters)."
+
+
 @mcp.tool()
 def vm_key(keys: str) -> str:
     """Press keys. Space-separated sequence of keys or chords, e.g. "enter", "esc", "cmd-q",
